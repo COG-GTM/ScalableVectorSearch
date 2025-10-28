@@ -381,17 +381,19 @@ bool operator==(const SimpleGraph<Idx, A1>& x, const SimpleGraph<Idx, A2>& y) {
     return graphs_equal(x, y);
 }
 
-template <std::unsigned_integral Idx>
+template <std::unsigned_integral Idx, typename Alloc = HugepageAllocator<Idx>>
 class SimpleBlockedGraph
-    : public SimpleGraphBase<Idx, data::BlockedData<Idx, Dynamic, HugepageAllocator<Idx>>> {
+    : public SimpleGraphBase<Idx, data::BlockedData<Idx, Dynamic, Alloc>> {
   public:
-    using parent_type =
-        SimpleGraphBase<Idx, data::BlockedData<Idx, Dynamic, HugepageAllocator<Idx>>>;
+    using parent_type = SimpleGraphBase<Idx, data::BlockedData<Idx, Dynamic, Alloc>>;
     using data_type = typename parent_type::data_type;
 
     // Constructors
     SimpleBlockedGraph(size_t num_nodes, size_t max_degree)
         : parent_type{num_nodes, max_degree} {}
+
+    explicit SimpleBlockedGraph(size_t num_nodes, size_t max_degree, const Alloc& allocator)
+        : parent_type{num_nodes, max_degree, allocator} {}
 
     explicit SimpleBlockedGraph(data_type data)
         : parent_type{std::move(data)} {}
@@ -400,19 +402,28 @@ class SimpleBlockedGraph
         : parent_type(std::move(parent)) {}
 
     ///// Loading
-    static constexpr SimpleBlockedGraph load(const lib::LoadTable& table) {
+    static constexpr SimpleBlockedGraph
+    load(const lib::LoadTable& table, const Alloc& allocator = {}) {
         auto lazy =
             lib::Lazy([](data_type data) { return SimpleBlockedGraph(std::move(data)); });
-        return parent_type::load(table, lazy);
+        return parent_type::load(table, lazy, allocator);
     }
 
-    static constexpr SimpleBlockedGraph load(const std::filesystem::path& path) {
+    static constexpr SimpleBlockedGraph
+    load(const std::filesystem::path& path, const Alloc& allocator = {}) {
         if (data::detail::is_likely_reload(path)) {
-            return lib::load_from_disk<SimpleBlockedGraph>(path);
+            return lib::load_from_disk<SimpleBlockedGraph>(path, allocator);
         } else {
-            return SimpleBlockedGraph(data_type::load(path));
+            return SimpleBlockedGraph(data_type::load(path, allocator));
         }
     }
 };
+
+template <typename Idx, typename A1, typename A2>
+bool operator==(
+    const SimpleBlockedGraph<Idx, A1>& x, const SimpleBlockedGraph<Idx, A2>& y
+) {
+    return graphs_equal(x, y);
+}
 
 } // namespace svs::graphs

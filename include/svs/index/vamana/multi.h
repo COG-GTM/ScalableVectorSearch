@@ -635,11 +635,18 @@ class MultiMutableVamanaIndex {
 template <typename Data, typename Dist, typename ExternalIds>
 MultiMutableVamanaIndex(
     const VamanaBuildParameters&, Data, const ExternalIds&, Dist, size_t
-) -> MultiMutableVamanaIndex<graphs::SimpleBlockedGraph<uint32_t>, Data, Dist>;
+)
+    -> MultiMutableVamanaIndex<
+        graphs::SimpleBlockedGraph<uint32_t, HugepageAllocator<uint32_t>>,
+        Data,
+        Dist>;
 
 template <typename Data, typename Dist, typename ExternalIds, threads::ThreadPool Pool>
 MultiMutableVamanaIndex(const VamanaBuildParameters&, Data, const ExternalIds&, Dist, Pool)
-    -> MultiMutableVamanaIndex<graphs::SimpleBlockedGraph<uint32_t>, Data, Dist>;
+    -> MultiMutableVamanaIndex<
+        graphs::SimpleBlockedGraph<uint32_t, HugepageAllocator<uint32_t>>,
+        Data,
+        Dist>;
 
 // Guide with logging
 template <typename Data, typename Dist, typename ExternalIds, threads::ThreadPool Pool>
@@ -650,7 +657,11 @@ MultiMutableVamanaIndex(
     Dist,
     Pool,
     svs::logging::logger_ptr
-) -> MultiMutableVamanaIndex<graphs::SimpleBlockedGraph<uint32_t>, Data, Dist>;
+)
+    -> MultiMutableVamanaIndex<
+        graphs::SimpleBlockedGraph<uint32_t, HugepageAllocator<uint32_t>>,
+        Data,
+        Dist>;
 
 enum class MultiMutableVamanaLoad { FROM_MULTI, FROM_DYNAMIC, FROM_STATIC };
 
