@@ -21,6 +21,7 @@
 /// @brief Main API for the Vamana type-erased orchestrator.
 ///
 
+#include "svs/core/compression.h"
 #include "svs/core/data.h"
 #include "svs/core/distance.h"
 #include "svs/core/graph.h"
@@ -563,6 +564,49 @@ class Vamana : public manager::IndexManager<VamanaInterface> {
                 distance,
                 std::move(threadpool),
                 graph_allocator
+            );
+        }
+    }
+
+    template <
+        manager::QueryTypeDefinition QueryTypes,
+        typename DataLoader,
+        typename Distance,
+        typename ThreadPoolProto = size_t,
+        typename Allocator = HugepageAllocator<uint32_t>>
+    static Vamana build_with_compression(
+        const index::vamana::VamanaBuildParameters& parameters,
+        DataLoader&& data_loader,
+        const CompressionParameters& compression_params,
+        Distance distance,
+        ThreadPoolProto threadpool_proto = 1,
+        const Allocator& graph_allocator = {}
+    ) {
+        auto threadpool = threads::as_threadpool(std::move(threadpool_proto));
+        if constexpr (std::is_same_v<std::decay_t<Distance>, DistanceType>) {
+            auto dispatcher = DistanceDispatcher(distance);
+            return dispatcher([&](auto distance_function) {
+                return make_vamana<manager::as_typelist<QueryTypes>>(
+                    index::vamana::auto_build_with_compression(
+                        parameters,
+                        std::forward<DataLoader>(data_loader),
+                        compression_params,
+                        std::move(distance_function),
+                        std::move(threadpool),
+                        graph_allocator
+                    )
+                );
+            });
+        } else {
+            return make_vamana<manager::as_typelist<QueryTypes>>(
+                index::vamana::auto_build_with_compression(
+                    parameters,
+                    std::forward<DataLoader>(data_loader),
+                    compression_params,
+                    distance,
+                    std::move(threadpool),
+                    graph_allocator
+                )
             );
         }
     }

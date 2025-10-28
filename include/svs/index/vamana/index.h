@@ -17,7 +17,9 @@
 #pragma once
 
 // svs
+#include "svs/core/compression.h"
 #include "svs/core/data.h"
+
 #include "svs/core/graph.h"
 #include "svs/core/loading.h"
 #include "svs/core/medioid.h"
@@ -33,6 +35,8 @@
 #include "svs/lib/preprocessor.h"
 #include "svs/lib/saveload.h"
 #include "svs/lib/threads.h"
+
+#include "svs/quantization/scalar/scalar.h"
 
 // stl
 #include <algorithm>
@@ -1058,4 +1062,77 @@ void verify_and_set_default_index_parameters(
         throw std::invalid_argument("prune_to must be <= graph_max_degree");
     }
 }
+
+template <
+    typename DataProto,
+    typename Distance,
+    typename ThreadPoolProto,
+    typename Allocator = HugepageAllocator<uint32_t>>
+auto auto_build_with_compression(
+    const VamanaBuildParameters& parameters,
+    DataProto data_proto,
+    const CompressionParameters& compression_params,
+    Distance distance,
+    ThreadPoolProto threadpool_proto,
+    const Allocator& graph_allocator = {},
+    svs::logging::logger_ptr logger = svs::logging::get()
+) {
+    auto threadpool = threads::as_threadpool(std::move(threadpool_proto));
+
+    auto uncompressed_data = svs::detail::dispatch_load(std::move(data_proto), threadpool);
+
+    auto entry_point = extensions::compute_entry_point(uncompressed_data, threadpool);
+
+    auto verified_parameters = parameters;
+    verify_and_set_default_index_parameters(verified_parameters, distance);
+    auto graph = default_graph(
+        uncompressed_data.size(), verified_parameters.graph_max_degree, graph_allocator
+    );
+    using I = typename decltype(graph)::index_type;
+
+    auto builder = VamanaBuilder(
+        graph,
+        uncompressed_data,
+        distance,
+        verified_parameters,
+        threadpool,
+        extensions::estimate_prefetch_parameters(uncompressed_data),
+        logger
+    );
+
+    builder.construct(1.0F, lib::narrow<I>(entry_point), logging::Level::Trace, logger);
+    builder.construct(
+        verified_parameters.alpha,
+        lib::narrow<I>(entry_point),
+        logging::Level::Trace,
+        logger
+    );
+
+    if (compression_params.enabled()) {
+        if (compression_params.type == CompressionType::ScalarInt8) {
+            auto compressed_data = quantization::scalar::SQDataset<std::int8_t>::compress(
+                uncompressed_data, threadpool
+            );
+
+            return VamanaIndex{
+                std::move(graph),
+                std::move(compressed_data),
+                lib::narrow<I>(entry_point),
+                std::move(distance),
+                std::move(threadpool),
+                logger};
+        } else {
+            throw ANNEXCEPTION("Unsupported compression type");
+        }
+    }
+
+    return VamanaIndex{
+        std::move(graph),
+        std::move(uncompressed_data),
+        lib::narrow<I>(entry_point),
+        std::move(distance),
+        std::move(threadpool),
+        logger};
+}
+
 } // namespace svs::index::vamana
