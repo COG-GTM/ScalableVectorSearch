@@ -123,6 +123,58 @@ void register_vamana_build_from_file(Dispatcher& dispatcher) {
 
 using VamanaBuildTypes = std::variant<UnspecializedVectorDataLoader>;
 
+template <typename Q, typename T, size_t N>
+svs::Vamana build_with_compression_uncompressed(
+    const svs::index::vamana::VamanaBuildParameters& parameters,
+    svs::VectorDataLoader<T, N, RebindAllocator<T>> data,
+    svs::CompressionType compression_type,
+    svs::DistanceType distance_type,
+    size_t num_threads
+) {
+    auto compression_params = svs::CompressionParameters(compression_type);
+    return svs::Vamana::build_with_compression<Q>(
+        parameters, std::move(data), compression_params, distance_type, num_threads
+    );
+}
+
+template <typename Dispatcher>
+void register_vamana_build_with_compression_from_file(Dispatcher& dispatcher) {
+    for_standard_specializations(
+        [&dispatcher]<typename Q, typename T, size_t N, EnableBuild B>() {
+            if constexpr (enable_build_from_file<B>) {
+                auto method = &build_with_compression_uncompressed<Q, T, N>;
+                dispatcher.register_target(svs::lib::dispatcher_build_docs, method);
+            }
+        }
+    );
+}
+
+using BuildWithCompressionDispatcher = svs::lib::Dispatcher<
+    svs::Vamana,
+    const svs::index::vamana::VamanaBuildParameters&,
+    VamanaBuildTypes,
+    svs::CompressionType,
+    svs::DistanceType,
+    size_t>;
+
+BuildWithCompressionDispatcher build_with_compression_dispatcher() {
+    auto dispatcher = BuildWithCompressionDispatcher{};
+    register_vamana_build_with_compression_from_file(dispatcher);
+    return dispatcher;
+}
+
+svs::Vamana build_with_compression_from_file(
+    const svs::index::vamana::VamanaBuildParameters& parameters,
+    VamanaBuildTypes data_source,
+    svs::CompressionType compression_type,
+    svs::DistanceType distance_type,
+    size_t num_threads
+) {
+    return build_with_compression_dispatcher().invoke(
+        parameters, std::move(data_source), compression_type, distance_type, num_threads
+    );
+}
+
 /////
 ///// Build from Array
 /////
@@ -401,6 +453,36 @@ Method {}:
         py::arg("distance_type"),
         py::arg("num_threads") = 1,
         fmt::format(docstring_proto, dynamic).c_str()
+    );
+
+    py::enum_<svs::CompressionType>(m, "CompressionType")
+        .value("None", svs::CompressionType::None)
+        .value("ScalarInt8", svs::CompressionType::ScalarInt8);
+
+    vamana.def_static(
+        "build_with_compression",
+        &detail::build_with_compression_from_file,
+        py::arg("build_parameters"),
+        py::arg("data_loader"),
+        py::arg("compression_type"),
+        py::arg("distance_type"),
+        py::arg("num_threads") = 1,
+        R"(
+Build a Vamana index with optional compression.
+
+Builds the graph using uncompressed data for higher quality, then
+compresses the data for storage in the final index.
+
+Args:
+    build_parameters: Build parameters for graph construction.
+    data_loader: Path to uncompressed vector data.
+    compression_type: Type of compression to apply (CompressionType.ScalarInt8 or CompressionType.None).
+    distance_type: Distance metric to use.
+    num_threads: Number of threads for parallel operations.
+
+Returns:
+    Built Vamana index with compressed data.
+        )"
     );
 }
 
