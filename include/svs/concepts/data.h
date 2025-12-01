@@ -112,6 +112,16 @@ template <HasValueType T> using const_value_type_t = typename T::const_value_typ
 ///     // the case in future workloads.
 ///     { a.dimensions() } -> std::convertible_to<size_t>;
 ///
+///     // @brief Return the size in bytes of a single element (vector) in the dataset.
+///     //
+///     // This is typically computed as ``sizeof(element_type) * dimensions()``.
+///     // For compressed datasets (e.g., SQDataset), this reflects the compressed
+///     // element type size, not the original uncompressed size.
+///     //
+///     // **Note**: Proprietary implementations (e.g., LVQ, LeanVec) must also implement
+///     // this method to satisfy the concept requirements.
+///     { a.element_size() } -> std::convertible_to<size_t>;
+///
 ///     // Return a constant handl to the element at index ``i``.
 ///     { a.get_datum(i) } -> std::same_as<const_value_type_t<T>>;
 ///
@@ -128,6 +138,7 @@ template <typename T>
 concept ImmutableMemoryDataset = HasValueType<T> && requires(const T a, size_t i) {
     { a.size() } -> std::convertible_to<size_t>;
     { a.dimensions() } -> std::convertible_to<size_t>;
+    { a.element_size() } -> std::convertible_to<size_t>;
     { a.get_datum(i) } -> std::same_as<const_value_type_t<T>>;
     a.prefetch(i);
 };

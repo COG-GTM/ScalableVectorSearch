@@ -81,9 +81,7 @@ struct EstimatePrefetchParameters {
         if constexpr (svs::svs_invocable<This, const Data&>) {
             return svs::svs_invoke(*this, data);
         } else {
-            using T = typename Data::element_type;
-            auto dims = data.dimensions();
-            auto bytes_per_entry = sizeof(T) * dims;
+            auto bytes_per_entry = data.element_size();
 
             if (bytes_per_entry >= 4096) {
                 // No-prefetching
