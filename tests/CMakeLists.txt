@@ -93,6 +93,8 @@ set(TEST_SOURCES
     ${TEST_DIR}/svs/lib/uuid.cpp
     ${TEST_DIR}/svs/lib/concurrency/readwrite_protected.cpp
     ${TEST_DIR}/svs/lib/avx_detection.cpp
+    ${TEST_DIR}/svs/lib/boundscheck.cpp
+    ${TEST_DIR}/svs/lib/range.cpp
     # Third Party
     ${TEST_DIR}/svs/third-party/fmt.cpp
     ${TEST_DIR}/svs/third-party/toml.cpp
@@ -124,6 +126,7 @@ set(TEST_SOURCES
     ${TEST_DIR}/svs/core/medioid.cpp
     ${TEST_DIR}/svs/core/recall.cpp
     ${TEST_DIR}/svs/core/translation.cpp
+    ${TEST_DIR}/svs/core/query_result.cpp
     # Index Specific Functionality
     ${TEST_DIR}/svs/index/index.cpp
     ${TEST_DIR}/svs/index/flat/inserters.cpp
